@@ -182,10 +182,23 @@
           <button id="unlockAudioBtn" class="btn btn-primary btn-sm">Enable Audio</button>
         </div>
 
+        <div id="noAudioWarningBanner" class="audio-warning-banner hidden">
+          <span>⚠️ Your current screen share has <strong>no audio track</strong>. Pick a Browser Tab (or Entire Screen) and check <strong>"Share tab/system audio"</strong>.</span>
+          <button id="reshareWithAudioBtn" class="btn btn-primary btn-sm">Re-share with Audio</button>
+        </div>
+
         <div id="videoStage" class="video-stage">
           <video id="movieVideo" playsinline autoplay></video>
           <div id="youtubeContainer" class="youtube-container hidden">
             <div id="youtubePlayer"></div>
+          </div>
+
+          <div id="audioOnlyStage" class="audio-only-stage hidden">
+            <div class="audio-bars" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <strong id="audioOnlyTitle">Live Stereo Audio Stream</strong>
+            <span>Sharing audio cleanly to everyone in the room</span>
           </div>
 
           <div id="floatingReactions" class="floating-reactions" aria-hidden="true"></div>
@@ -194,19 +207,29 @@
           <div id="stageEmptyOverlay" class="stage-empty-overlay">
             <div class="stage-empty-card">
               <div class="empty-header">
-                <span class="badge-live">THEATER READY</span>
+                <span class="badge-live">THEATER READY · UP TO 4K 2160P + STEREO AUDIO</span>
                 <h2 id="emptyStageHeading">Choose how to watch together</h2>
                 <p id="emptyStageSubtext">
-                  Play a movie on any other website and stream that tab live, or sync a video link together.
+                  Play a movie on any other website and stream that tab live in up to 4K with full stereo audio, or sync a video/audio link together.
                 </p>
+              </div>
+
+              <div class="quality-row">
+                <label for="streamQualitySelect">Stream Video Quality</label>
+                <select id="streamQualitySelect" class="quality-select">
+                  <option value="2160p" selected>4K Ultra HD (2160p · 60fps · 20 Mbps)</option>
+                  <option value="1440p">1440p QHD (60fps · 12 Mbps)</option>
+                  <option value="1080p">1080p Full HD (60fps · 6.5 Mbps)</option>
+                  <option value="720p">720p Data Saver (30fps · 2.5 Mbps)</option>
+                </select>
               </div>
 
               <div class="source-cards">
                 <button id="pickTabShareBtn" class="source-card source-card-featured">
                   <div class="source-icon">🖥️</div>
                   <div class="source-text">
-                    <strong>Stream Another Website / Tab</strong>
-                    <span>Best for Netflix, Prime, Disney+, or any site playing in another tab. Check <em>"Share tab audio"</em> in the popup.</span>
+                    <strong>Stream Another Website / Tab (Video + Audio)</strong>
+                    <span>Best for Netflix, Prime, Disney+, or any site playing in another tab. Check <em>"Share tab audio"</em> (or <em>"Share system audio"</em>) in the popup.</span>
                   </div>
                 </button>
 
@@ -221,12 +244,12 @@
                 <button id="pickLocalFileBtn" class="source-card">
                   <div class="source-icon">🎬</div>
                   <div class="source-text">
-                    <strong>Stream Local Movie File</strong>
-                    <span>Pick a video file on your device and stream it straight to everyone in the room.</span>
+                    <strong>Stream Local Movie or Audio File</strong>
+                    <span>Pick any video (.mp4 / .webm / .mkv) or audio (.mp3 / .wav / .flac) file on your device and stream it live.</span>
                   </div>
                 </button>
               </div>
-              <input id="localFileInput" type="file" accept="video/*" class="hidden" />
+              <input id="localFileInput" type="file" accept="video/*,audio/*" class="hidden" />
             </div>
           </div>
 
@@ -235,7 +258,7 @@
             <span class="pulse-dot"></span>
             <div>
               <strong>You are streaming your movie live to the room.</strong>
-              <span>Your voice mic stays separate &amp; loud for viewers without disturbing the movie audio.</span>
+              <span id="sharerSubNotice">Your voice mic stays separate &amp; loud for viewers without disturbing the movie audio.</span>
             </div>
             <button id="stopShareBtn" class="btn btn-danger btn-sm">Stop Stream</button>
           </div>
@@ -256,6 +279,7 @@
             <div class="movie-meta">
               <span id="movieModeBadge" class="mode-badge">IDLE</span>
               <span id="movieTitleLabel" class="movie-title-label">No movie loaded</span>
+              <span id="streamTelemetryBadge" class="telemetry-badge hidden"></span>
             </div>
           </div>
 
@@ -266,6 +290,13 @@
           </div>
 
           <div class="playback-right">
+            <select id="liveQualitySelect" class="quality-select quality-select-sm" title="Target Stream Quality (up to 4K 2160p)">
+              <option value="2160p" selected>4K (2160p)</option>
+              <option value="1440p">1440p</option>
+              <option value="1080p">1080p</option>
+              <option value="720p">720p</option>
+            </select>
+
             <div class="reaction-strip" aria-label="Quick reactions">
               <button class="react-btn" data-emoji="😂" title="Laugh">😂</button>
               <button class="react-btn" data-emoji="🔥" title="Fire">🔥</button>
@@ -337,10 +368,10 @@
       <div class="modal-body">
         <div class="modal-quick-actions">
           <button id="modalTabShareBtn" class="btn btn-primary btn-full">
-            🖥️ Stream Another Website / Tab (with Tab Audio)
+            🖥️ Stream Another Website / Tab (up to 4K + Audio)
           </button>
           <button id="modalLocalFileBtn" class="btn btn-secondary btn-full">
-            🎬 Stream Local Video File (.mp4 / .webm)
+            🎬 Stream Local Video or Audio File (.mp4 / .mp3 / .webm)
           </button>
         </div>
 

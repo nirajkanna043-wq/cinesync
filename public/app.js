@@ -1,4 +1,11 @@
 (function () {
+  const QUALITY_PRESETS = {
+    '2160p': { label: '4K 2160p', width: 3840, height: 2160, fps: 60, bitrate: 20_000_000 },
+    '1440p': { label: '1440p QHD', width: 2560, height: 1440, fps: 60, bitrate: 12_000_000 },
+    '1080p': { label: '1080p HD', width: 1920, height: 1080, fps: 60, bitrate: 6_500_000 },
+    '720p': { label: '720p', width: 1280, height: 720, fps: 30, bitrate: 2_500_000 },
+  };
+
   const state = {
     ws: null,
     peerId: null,
@@ -7,6 +14,7 @@
     allowGuestControl: false,
     myName: '',
     peers: [],
+    streamQuality: '2160p',
     movie: {
       mode: 'none',
       url: '',
@@ -69,16 +77,25 @@
 
     audioUnlockBanner: $('audioUnlockBanner'),
     unlockAudioBtn: $('unlockAudioBtn'),
+    noAudioWarningBanner: $('noAudioWarningBanner'),
+    reshareWithAudioBtn: $('reshareWithAudioBtn'),
     stageSection: $('stageSection'),
     videoStage: $('videoStage'),
     movieVideo: $('movieVideo'),
     youtubeContainer: $('youtubeContainer'),
+    audioOnlyStage: $('audioOnlyStage'),
+    audioOnlyTitle: $('audioOnlyTitle'),
     floatingReactions: $('floatingReactions'),
     stageEmptyOverlay: $('stageEmptyOverlay'),
     emptyStageHeading: $('emptyStageHeading'),
     emptyStageSubtext: $('emptyStageSubtext'),
     sharerNotice: $('sharerNotice'),
+    sharerSubNotice: $('sharerSubNotice'),
     stopShareBtn: $('stopShareBtn'),
+
+    streamQualitySelect: $('streamQualitySelect'),
+    liveQualitySelect: $('liveQualitySelect'),
+    streamTelemetryBadge: $('streamTelemetryBadge'),
 
     pickTabShareBtn: $('pickTabShareBtn'),
     pickUrlBtn: $('pickUrlBtn'),
@@ -628,11 +645,70 @@
       el.youtubeContainer.innerHTML = '<div id="youtubePlayer"></div>';
     }
     el.youtubeContainer.classList.add('hidden');
+    el.audioOnlyStage.classList.add('hidden');
+    el.noAudioWarningBanner.classList.add('hidden');
+    el.streamTelemetryBadge.classList.add('hidden');
     el.movieVideo.classList.remove('hidden');
     el.movieVideo.srcObject = null;
     el.movieVideo.removeAttribute('src');
     el.movieVideo.load();
     el.sharerNotice.classList.add('hidden');
+  }
+
+  function getSelectedQualityPreset() {
+    return QUALITY_PRESETS[state.streamQuality] || QUALITY_PRESETS['2160p'];
+  }
+
+  function applyStreamQualitySelection(qualityKey) {
+    if (!QUALITY_PRESETS[qualityKey]) return;
+    state.streamQuality = qualityKey;
+    el.streamQualitySelect.value = qualityKey;
+    el.liveQualitySelect.value = qualityKey;
+
+    const preset = QUALITY_PRESETS[qualityKey];
+    webrtc.setMovieMaxBitrate(preset.bitrate);
+
+    if (state.localCaptureStream && state.movie.mode === 'screenshare') {
+      const [videoTrack] = state.localCaptureStream.getVideoTracks();
+      if (videoTrack && videoTrack.applyConstraints) {
+        videoTrack
+          .applyConstraints({
+            width: { ideal: preset.width },
+            height: { ideal: preset.height },
+            frameRate: { ideal: preset.fps, max: 60 },
+          })
+          .catch(() => {});
+      }
+    }
+    updateStreamTelemetry();
+  }
+
+  function updateStreamTelemetry() {
+    if (state.movie.mode === 'none') {
+      el.streamTelemetryBadge.classList.add('hidden');
+      return;
+    }
+
+    const parts = [];
+    const w = el.movieVideo.videoWidth || 0;
+    const h = el.movieVideo.videoHeight || 0;
+    if (h >= 2000 || w >= 3600) parts.push(`4K ${w}×${h}`);
+    else if (h >= 1400) parts.push(`1440p ${w}×${h}`);
+    else if (h >= 1000) parts.push(`1080p ${w}×${h}`);
+    else if (h > 0) parts.push(`${w}×${h}`);
+
+    const activeStream = state.localCaptureStream || el.movieVideo.srcObject;
+    if (activeStream && activeStream.getAudioTracks) {
+      const hasAudio = activeStream.getAudioTracks().length > 0;
+      parts.push(hasAudio ? 'Stereo Audio' : 'No Audio');
+    }
+
+    if (parts.length > 0) {
+      el.streamTelemetryBadge.textContent = parts.join(' · ');
+      el.streamTelemetryBadge.classList.remove('hidden');
+    } else {
+      el.streamTelemetryBadge.classList.add('hidden');
+    }
   }
 
   function applyMovieVolumeToPlayer() {
@@ -664,25 +740,37 @@
       return;
     }
 
+    const preset = getSelectedQualityPreset();
+    webrtc.setMovieMaxBitrate(preset.bitrate);
+
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: {
-          frameRate: { ideal: 60, max: 60 },
+          width: { ideal: preset.width, max: 3840 },
+          height: { ideal: preset.height, max: 2160 },
+          frameRate: { ideal: preset.fps, max: 60 },
         },
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl: false,
+          channelCount: 2,
+          sampleRate: 48000,
           suppressLocalAudioPlayback: false,
         },
+        systemAudio: 'include',
+        surfaceSwitching: 'include',
+        selfBrowserSurface: 'exclude',
+        monitorTypeSurfaces: 'include',
       });
 
       cleanupCurrentMovie(true);
       state.localCaptureStream = stream;
 
       const hasAudio = stream.getAudioTracks().length > 0;
+      el.noAudioWarningBanner.classList.toggle('hidden', hasAudio);
       if (!hasAudio) {
-        showToast('Tip: No tab audio captured! Check "Share tab audio" in the browser picker so friends hear the movie.', 5500);
+        showToast('No audio track captured — pick a Browser Tab or Entire Screen and check "Share audio".', 5500);
       }
 
       const [videoTrack] = stream.getVideoTracks();
@@ -713,8 +801,14 @@
 
       el.stageEmptyOverlay.classList.add('hidden');
       el.sharerNotice.classList.remove('hidden');
+      if (el.sharerSubNotice) {
+        el.sharerSubNotice.textContent = hasAudio
+          ? `Streaming up to ${preset.label} + Stereo Audio. Your voice mic stays separate & loud.`
+          : 'Video only right now (no tab/system audio checked). Voice mic stays separate & loud.';
+      }
       updatePlaybackBarMeta();
       updateHostUI();
+      updateStreamTelemetry();
 
       sendWs({
         type: 'movie-set-source',
@@ -741,6 +835,10 @@
     cleanupCurrentMovie(true);
     const objUrl = URL.createObjectURL(file);
     state.localObjectUrl = objUrl;
+    const isAudioFile = file.type && file.type.startsWith('audio/');
+
+    const preset = getSelectedQualityPreset();
+    webrtc.setMovieMaxBitrate(preset.bitrate);
 
     state.movie = {
       mode: 'local-stream',
@@ -757,10 +855,15 @@
     el.movieVideo.controls = false;
     applyMovieVolumeToPlayer();
 
+    if (isAudioFile) {
+      el.audioOnlyTitle.textContent = file.name;
+      el.audioOnlyStage.classList.remove('hidden');
+    }
+
     try {
       await el.movieVideo.play();
     } catch {
-      showToast('Click Play to start your local movie stream.');
+      showToast('Click Play to start your local stream.');
     }
 
     const captureFn = el.movieVideo.captureStream || el.movieVideo.mozCaptureStream;
@@ -775,6 +878,7 @@
     el.stageEmptyOverlay.classList.add('hidden');
     updatePlaybackBarMeta();
     updateHostUI();
+    updateStreamTelemetry();
 
     sendWs({
       type: 'movie-set-source',
@@ -812,9 +916,19 @@
     el.movieVideo.controls = false;
     applyMovieVolumeToPlayer();
     el.stageEmptyOverlay.classList.add('hidden');
+
+    const hasVideo = stream.getVideoTracks().length > 0;
+    if (!hasVideo && stream.getAudioTracks().length > 0) {
+      el.audioOnlyTitle.textContent = state.movie.title || 'Live Stereo Audio Stream';
+      el.audioOnlyStage.classList.remove('hidden');
+    } else {
+      el.audioOnlyStage.classList.add('hidden');
+    }
+
     el.movieVideo.play().catch(() => {
       el.audioUnlockBanner.classList.remove('hidden');
     });
+    updateStreamTelemetry();
   }
 
   function applyMovieState(movie, isFullReset = false) {
@@ -1313,6 +1427,17 @@
 
   el.pickTabShareBtn.addEventListener('click', startTabScreenShare);
   el.modalTabShareBtn.addEventListener('click', startTabScreenShare);
+  el.reshareWithAudioBtn.addEventListener('click', startTabScreenShare);
+
+  el.streamQualitySelect.addEventListener('change', (e) => {
+    applyStreamQualitySelection(e.target.value);
+  });
+  el.liveQualitySelect.addEventListener('change', (e) => {
+    applyStreamQualitySelection(e.target.value);
+    showToast(`Stream target quality set to ${getSelectedQualityPreset().label}`);
+  });
+  el.movieVideo.addEventListener('resize', updateStreamTelemetry);
+  el.movieVideo.addEventListener('loadedmetadata', updateStreamTelemetry);
 
   el.pickLocalFileBtn.addEventListener('click', () => el.localFileInput.click());
   el.modalLocalFileBtn.addEventListener('click', () => el.localFileInput.click());

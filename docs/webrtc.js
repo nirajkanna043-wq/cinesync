@@ -13,6 +13,7 @@
       this.peers = new Map();
       this.localVoiceStream = null;
       this.localMovieStream = null;
+      this.movieMaxBitrate = 20_000_000; // Default 20 Mbps for up to 4K (2160p)
     }
 
     setIdentity(myId, iceServers) {
@@ -20,6 +21,90 @@
       if (Array.isArray(iceServers) && iceServers.length > 0) {
         this.iceServers = iceServers;
       }
+    }
+
+    setMovieMaxBitrate(bps) {
+      const next = Math.max(1_000_000, Math.min(30_000_000, Number(bps) || 20_000_000));
+      this.movieMaxBitrate = next;
+      for (const state of this.peers.values()) {
+        if (state.channel !== 'movie') continue;
+        for (const sender of state.pc.getSenders()) {
+          if (sender.track && sender.track.kind === 'video') {
+            this._applyVideoSenderParams(sender, next);
+          }
+        }
+      }
+    }
+
+    _applyVideoSenderParams(sender, maxBitrate) {
+      if (!sender || !sender.getParameters) return;
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) {
+          params.encodings = [{}];
+        }
+        params.encodings[0].maxBitrate = maxBitrate;
+        params.encodings[0].scaleResolutionDownBy = 1.0;
+        if ('degradationPreference' in params) {
+          params.degradationPreference = 'maintain-resolution';
+        }
+        sender.setParameters(params).catch(() => {});
+      } catch {}
+    }
+
+    _tuneMovieSdp(sdp) {
+      if (!sdp) return sdp;
+      const maxKbps = Math.round(this.movieMaxBitrate / 1000);
+      const startKbps = Math.min(maxKbps, 6000);
+      const lines = sdp.split(/\r?\n/);
+      const out = [];
+      let inVideo = false;
+      let opusPt = null;
+
+      for (const line of lines) {
+        if (line.startsWith('m=')) {
+          inVideo = line.startsWith('m=video');
+        }
+        const opusMatch = line.match(/^a=rtpmap:(\d+)\s+opus\/48000/i);
+        if (opusMatch) opusPt = opusMatch[1];
+
+        if (opusPt && line.startsWith(`a=fmtp:${opusPt} `)) {
+          let updated = line;
+          if (!updated.includes('stereo=')) updated += ';stereo=1';
+          if (!updated.includes('sprop-stereo=')) updated += ';sprop-stereo=1';
+          if (!updated.includes('maxaveragebitrate=')) updated += ';maxaveragebitrate=256000';
+          if (!updated.includes('usedtx=')) updated += ';usedtx=0';
+          out.push(updated);
+          continue;
+        }
+
+        out.push(line);
+        if (inVideo && line.startsWith('c=IN')) {
+          out.push(`b=AS:${maxKbps}`);
+          out.push(`a=x-google-max-bitrate:${maxKbps}`);
+          out.push(`a=x-google-start-bitrate:${startKbps}`);
+        }
+      }
+      return out.join('\r\n');
+    }
+
+    _preferHighResCodecs(pc) {
+      try {
+        if (!RTCRtpSender.getCapabilities) return;
+        const caps = RTCRtpSender.getCapabilities('video');
+        if (!caps || !caps.codecs) return;
+        const preferredOrder = ['video/AV1', 'video/VP9', 'video/H264', 'video/VP8'];
+        const sorted = [...caps.codecs].sort((a, b) => {
+          const ia = preferredOrder.findIndex((m) => a.mimeType.toLowerCase() === m.toLowerCase());
+          const ib = preferredOrder.findIndex((m) => b.mimeType.toLowerCase() === m.toLowerCase());
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+        for (const t of pc.getTransceivers()) {
+          if (t.sender && t.sender.track && t.sender.track.kind === 'video' && t.setCodecPreferences) {
+            t.setCodecPreferences(sorted);
+          }
+        }
+      } catch {}
     }
 
     _key(channel, peerId) {
@@ -61,7 +146,20 @@
       pc.onnegotiationneeded = async () => {
         try {
           state.makingOffer = true;
-          await pc.setLocalDescription();
+          if (channel === 'movie') {
+            this._preferHighResCodecs(pc);
+            const offer = await pc.createOffer();
+            try {
+              await pc.setLocalDescription({
+                type: offer.type,
+                sdp: this._tuneMovieSdp(offer.sdp),
+              });
+            } catch {
+              await pc.setLocalDescription(offer);
+            }
+          } else {
+            await pc.setLocalDescription();
+          }
           this.sendSignal({
             type: 'rtc-signal',
             to: remoteId,
@@ -169,22 +267,22 @@
       const state = this._getOrCreatePeer('movie', viewerId, true);
 
       for (const track of this.localMovieStream.getTracks()) {
-        if (track.kind === 'video' && 'contentHint' in track) {
-          track.contentHint = 'motion';
+        if ('contentHint' in track) {
+          track.contentHint = track.kind === 'video' ? 'motion' : 'music';
         }
         const sender = state.pc.addTrack(track, this.localMovieStream);
-        // Hint higher video bitrate for crisp movie playback
-        if (track.kind === 'video' && sender.getParameters) {
+        if (track.kind === 'video') {
+          this._applyVideoSenderParams(sender, this.movieMaxBitrate);
+        } else if (track.kind === 'audio' && sender.getParameters) {
           try {
             const params = sender.getParameters();
-            if (!params.encodings || params.encodings.length === 0) {
-              params.encodings = [{}];
-            }
-            params.encodings[0].maxBitrate = 4_500_000;
+            if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+            params.encodings[0].maxBitrate = 256_000;
             sender.setParameters(params).catch(() => {});
           } catch {}
         }
       }
+      this._preferHighResCodecs(state.pc);
     }
 
     stopMovieBroadcast() {
@@ -247,7 +345,19 @@
           }
 
           if (description.type === 'offer') {
-            await pc.setLocalDescription();
+            if (ch === 'movie') {
+              const answer = await pc.createAnswer();
+              try {
+                await pc.setLocalDescription({
+                  type: answer.type,
+                  sdp: this._tuneMovieSdp(answer.sdp),
+                });
+              } catch {
+                await pc.setLocalDescription(answer);
+              }
+            } else {
+              await pc.setLocalDescription();
+            }
             this.sendSignal({
               type: 'rtc-signal',
               to: from,
