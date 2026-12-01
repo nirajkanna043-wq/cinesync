@@ -1,0 +1,22 @@
+{
+  "name": "cinesync",
+  "version": "1.0.0",
+  "description": "Watch movies together from anywhere with boosted independent voice chat and real-time text chat.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test.js"
+  },
+  "keywords": [
+    "watch-party",
+    "webrtc",
+    "screenshare",
+    "voice-chat",
+    "video-sync"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineSync — Watch Together with Clear Voice &amp; Chat</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- LOBBY VIEW -->
+  <div id="lobbyView" class="lobby-view">
+    <div class="lobby-backdrop"></div>
+    <main class="lobby-container">
+      <div class="lobby-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="20" height="14" rx="3" />
+            <polygon points="10,8 16,11 10,14" fill="currentColor" stroke="none" />
+            <path d="M8 21h8" />
+          </svg>
+        </div>
+        <div>
+          <h1>CineSync</h1>
+          <p class="brand-subtitle">Watch movies together from anywhere — with loud, crystal-clear voice &amp; live chat.</p>
+        </div>
+      </div>
+
+      <section class="lobby-card">
+        <div class="field-group">
+          <label for="displayNameInput">Your Name</label>
+          <input
+            id="displayNameInput"
+            type="text"
+            maxlength="28"
+            placeholder="e.g. Alex, Maya..."
+            autocomplete="nickname"
+          />
+        </div>
+
+        <div class="lobby-actions-grid">
+          <div class="lobby-action-box">
+            <h2>Start a Watch Room</h2>
+            <p>Host a movie from another website tab, YouTube, video URL, or local file.</p>
+            <div class="field-group">
+              <label for="createRoomInput">Room Code (optional)</label>
+              <input
+                id="createRoomInput"
+                type="text"
+                maxlength="24"
+                placeholder="Auto-generated (e.g. CINE-7K4M)"
+              />
+            </div>
+            <button id="createRoomBtn" class="btn btn-primary btn-full">
+              Create &amp; Enter Theater
+            </button>
+          </div>
+
+          <div class="lobby-divider"><span>OR</span></div>
+
+          <div class="lobby-action-box">
+            <h2>Join Friends' Room</h2>
+            <p>Enter the room code or paste the invite link your friend shared.</p>
+            <div class="field-group">
+              <label for="joinRoomInput">Room Code</label>
+              <input
+                id="joinRoomInput"
+                type="text"
+                maxlength="64"
+                placeholder="e.g. CINE-7K4M"
+              />
+            </div>
+            <button id="joinRoomBtn" class="btn btn-secondary btn-full">
+              Join Watch Room
+            </button>
+          </div>
+        </div>
+
+        <p id="lobbyError" class="form-error hidden"></p>
+      </section>
+
+      <section class="lobby-features">
+        <div class="feature-pill">
+          <strong>Stream Any Website</strong>
+          <span>Play a movie on any site &amp; cast that browser tab live with audio</span>
+        </div>
+        <div class="feature-pill">
+          <strong>Loud Voice, Zero Movie Disturbance</strong>
+          <span>Dedicated 300% Voice Boost channel keeps speech loud without lowering movie volume</span>
+        </div>
+        <div class="feature-pill">
+          <strong>Live Text Chat &amp; Reactions</strong>
+          <span>Chat in real time or drop floating reactions without pausing</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- THEATER VIEW -->
+  <div id="theaterView" class="theater-view hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-mini">
+          <span class="logo-dot"></span>
+          <span>CineSync</span>
+        </div>
+        <button id="copyInviteBtn" class="room-pill" title="Copy invite link">
+          <span class="room-label">ROOM</span>
+          <strong id="roomCodeDisplay">CINE-0000</strong>
+          <span class="copy-tag">Copy Link</span>
+        </button>
+        <button id="remoteHelpBtn" class="btn btn-ghost btn-sm" title="How friends from different places connect">
+          Remote Setup
+        </button>
+      </div>
+
+      <!-- INDEPENDENT DUAL AUDIO MIXER -->
+      <div class="audio-mixer" aria-label="Independent Movie and Voice Audio Controls">
+        <div class="mixer-channel" title="Movie volume is completely independent and never lowered when people talk">
+          <button id="movieMuteBtn" class="icon-btn" title="Mute/Unmute Movie">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+          </button>
+          <div class="slider-stack">
+            <div class="slider-label">
+              <span>Movie Vol</span>
+              <strong id="movieVolValue">100%</strong>
+            </div>
+            <input id="movieVolumeSlider" type="range" min="0" max="100" value="100" />
+          </div>
+        </div>
+
+        <div class="mixer-divider"></div>
+
+        <div class="mixer-channel voice-channel" title="Boost incoming voice chat up to 300% without changing movie volume">
+          <button id="voiceOutputMuteBtn" class="icon-btn" title="Mute/Unmute Incoming Voice Chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" y1="19" x2="12" y2="23" />
+            </svg>
+          </button>
+          <div class="slider-stack">
+            <div class="slider-label">
+              <span>Voice Boost</span>
+              <strong id="voiceVolValue" class="boost-badge">160%</strong>
+            </div>
+            <input id="voiceVolumeSlider" type="range" min="0" max="300" value="160" />
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="micToggleBtn" class="btn btn-mic" title="Toggle Microphone (Shortcut: M)">
+          <span class="mic-dot"></span>
+          <span id="micBtnLabel">Mic Off</span>
+        </button>
+
+        <button id="pttModeBtn" class="btn btn-ghost btn-sm" title="Hold Spacebar to speak when enabled">
+          PTT: Off
+        </button>
+
+        <button id="changeMovieBtn" class="btn btn-primary btn-sm">
+          Share Movie
+        </button>
+
+        <button id="toggleSidebarBtn" class="btn btn-ghost btn-sm" title="Show/Hide Chat &amp; People">
+          Chat <span id="unreadBadge" class="unread-badge hidden">0</span>
+        </button>
+
+        <button id="leaveRoomBtn" class="btn btn-danger btn-sm">Leave</button>
+      </div>
+    </header>
+
+    <div class="theater-body">
+      <!-- MAIN STAGE -->
+      <section id="stageSection" class="stage-section">
+        <div id="audioUnlockBanner" class="audio-unlock-banner hidden">
+          <span>Browser paused audio playback. Click once to enable loud Voice Chat &amp; Movie audio.</span>
+          <button id="unlockAudioBtn" class="btn btn-primary btn-sm">Enable Audio</button>
+        </div>
+
+        <div id="videoStage" class="video-stage">
+          <video id="movieVideo" playsinline autoplay></video>
+          <div id="youtubeContainer" class="youtube-container hidden">
+            <div id="youtubePlayer"></div>
+          </div>
+
+          <div id="floatingReactions" class="floating-reactions" aria-hidden="true"></div>
+
+          <!-- SOURCE PICKER / WAITING OVERLAY -->
+          <div id="stageEmptyOverlay" class="stage-empty-overlay">
+            <div class="stage-empty-card">
+              <div class="empty-header">
+                <span class="badge-live">THEATER READY</span>
+                <h2 id="emptyStageHeading">Choose how to watch together</h2>
+                <p id="emptyStageSubtext">
+                  Play a movie on any other website and stream that tab live, or sync a video link together.
+                </p>
+              </div>
+
+              <div class="source-cards">
+                <button id="pickTabShareBtn" class="source-card source-card-featured">
+                  <div class="source-icon">🖥️</div>
+                  <div class="source-text">
+                    <strong>Stream Another Website / Tab</strong>
+                    <span>Best for Netflix, Prime, Disney+, or any site playing in another tab. Check <em>"Share tab audio"</em> in the popup.</span>
+                  </div>
+                </button>
+
+                <button id="pickUrlBtn" class="source-card">
+                  <div class="source-icon">🔗</div>
+                  <div class="source-text">
+                    <strong>Watch URL / YouTube Together</strong>
+                    <span>Paste a YouTube link or direct MP4/WebM/HLS stream URL for frame-synced playback.</span>
+                  </div>
+                </button>
+
+                <button id="pickLocalFileBtn" class="source-card">
+                  <div class="source-icon">🎬</div>
+                  <div class="source-text">
+                    <strong>Stream Local Movie File</strong>
+                    <span>Pick a video file on your device and stream it straight to everyone in the room.</span>
+                  </div>
+                </button>
+              </div>
+              <input id="localFileInput" type="file" accept="video/*" class="hidden" />
+            </div>
+          </div>
+
+          <!-- HOST SELF-PREVIEW BANNER (when sharing own tab) -->
+          <div id="sharerNotice" class="sharer-notice hidden">
+            <span class="pulse-dot"></span>
+            <div>
+              <strong>You are streaming your movie live to the room.</strong>
+              <span>Your voice mic stays separate &amp; loud for viewers without disturbing the movie audio.</span>
+            </div>
+            <button id="stopShareBtn" class="btn btn-danger btn-sm">Stop Stream</button>
+          </div>
+        </div>
+
+        <!-- PLAYBACK & REACTION BAR -->
+        <div class="stage-controls-bar">
+          <div class="playback-left">
+            <button id="playPauseBtn" class="icon-btn control-btn" title="Play / Pause" disabled>
+              <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6,4 20,12 6,20" />
+              </svg>
+              <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" />
+                <rect x="14" y="4" width="4" height="16" />
+              </svg>
+            </button>
+            <div class="movie-meta">
+              <span id="movieModeBadge" class="mode-badge">IDLE</span>
+              <span id="movieTitleLabel" class="movie-title-label">No movie loaded</span>
+            </div>
+          </div>
+
+          <div class="seek-group">
+            <span id="currentTimeLabel" class="timecode">0:00</span>
+            <input id="seekSlider" type="range" min="0" max="100" value="0" step="0.5" disabled />
+            <span id="durationLabel" class="timecode">0:00</span>
+          </div>
+
+          <div class="playback-right">
+            <div class="reaction-strip" aria-label="Quick reactions">
+              <button class="react-btn" data-emoji="😂" title="Laugh">😂</button>
+              <button class="react-btn" data-emoji="🔥" title="Fire">🔥</button>
+              <button class="react-btn" data-emoji="😱" title="Shocked">😱</button>
+              <button class="react-btn" data-emoji="❤️" title="Love">❤️</button>
+              <button class="react-btn" data-emoji="🍿" title="Popcorn">🍿</button>
+            </div>
+
+            <label id="guestControlWrap" class="guest-toggle hidden" title="Allow guests to play/pause/seek">
+              <input id="guestControlCheckbox" type="checkbox" />
+              <span>Guests control</span>
+            </label>
+
+            <button id="fullscreenBtn" class="icon-btn control-btn" title="Fullscreen Theater">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDEBAR: VOICE PARTICIPANTS + TEXT CHAT -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-panel people-panel">
+          <div class="panel-header">
+            <h3>In Room (<span id="peerCount">1</span>)</h3>
+            <span class="voice-guarantee-pill" title="Voice audio is compressed and boosted separately from movie audio">
+              Voice Clear Mode
+            </span>
+          </div>
+          <div id="peersList" class="peers-list"></div>
+          <div id="pttBanner" class="ptt-banner hidden">
+            Hold <kbd>Space</kbd> (or press &amp; hold below) to talk
+            <button id="pttHoldBtn" class="btn btn-primary btn-sm">Hold to Talk</button>
+          </div>
+        </div>
+
+        <div class="sidebar-panel chat-panel">
+          <div class="panel-header">
+            <h3>Live Text Chat</h3>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <form id="chatForm" class="chat-form">
+            <input
+              id="chatInput"
+              type="text"
+              maxlength="1000"
+              placeholder="Say something while watching..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-primary btn-sm">Send</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- MODAL: SOURCE SELECTOR / URL LOADER -->
+  <div id="sourceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Load or Stream a Movie</h3>
+        <button id="closeSourceModalBtn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-quick-actions">
+          <button id="modalTabShareBtn" class="btn btn-primary btn-full">
+            🖥️ Stream Another Website / Tab (with Tab Audio)
+          </button>
+          <button id="modalLocalFileBtn" class="btn btn-secondary btn-full">
+            🎬 Stream Local Video File (.mp4 / .webm)
+          </button>
+        </div>
+
+        <div class="modal-divider"><span>OR SYNC A VIDEO LINK</span></div>
+
+        <form id="urlSourceForm" class="stack-form">
+          <div class="field-group">
+            <label for="movieUrlInput">YouTube or Direct Video URL (.mp4, .webm, .m3u8)</label>
+            <input
+              id="movieUrlInput"
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=... or https://.../movie.mp4"
+              required
+            />
+          </div>
+          <div class="field-group">
+            <label for="movieTitleInput">Movie Title (optional)</label>
+            <input id="movieTitleInput" type="text" maxlength="120" placeholder="Movie Night" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Load Synced Video</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REMOTE CONNECTION HELP -->
+  <div id="remoteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Watch from Different Places</h3>
+        <button id="closeRemoteModalBtn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body remote-help-body">
+        <p>
+          CineSync uses <strong>WebRTC peer-to-peer streaming</strong> with STUN NAT traversal so friends in different homes and cities can watch and talk in real time.
+        </p>
+        <div class="help-step">
+          <strong>1. If hosted on a public URL (Render, Railway, Fly.io, VPS):</strong>
+          <p>Just click <strong>Copy Link</strong> in the top bar and send it to your friends. Anyone anywhere can join immediately.</p>
+        </div>
+        <div class="help-step">
+          <strong>2. If running on your own PC right now (localhost):</strong>
+          <p>Expose port <code>3000</code> over HTTPS in one command using Cloudflare Tunnel or ngrok, then share the generated HTTPS link:</p>
+          <pre><code>npx cloudflared tunnel --url http://localhost:3000</code></pre>
+        </div>
+        <div class="help-step">
+          <strong>3. Tip for Streaming Another Website:</strong>
+          <p>Open the movie on the other website in a Chrome/Edge tab, click <strong>Stream Another Website / Tab</strong>, pick that tab, and make sure <strong>"Share tab audio"</strong> is checked.</p>
+        </div>
+        <div class="help-step">
+          <strong>4. Tip for Loud &amp; Clear Voice Chat:</strong>
+          <p>Use headphones if possible so your mic doesn't pick up your speakers. Adjust <strong>Voice Boost (up to 300%)</strong> without ever affecting your <strong>Movie Vol</strong>!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script src="peer-transport.js"></script>
+  <script src="audio-engine.js"></script>
+  <script src="webrtc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
